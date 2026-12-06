@@ -3,6 +3,7 @@ import { Space_Grotesk, Inter_Tight, JetBrains_Mono, Dela_Gothic_One } from 'nex
 import './globals.css'
 import { Toaster } from 'sonner'
 import { ThemeProvider } from '@/components/theme-provider'
+import { TrialNotice } from '@/components/TrialNotice'
 import { SITE_ORIGIN } from '@/lib/site'
 
 const spaceGrotesk = Space_Grotesk({
@@ -36,8 +37,8 @@ const popPreviewFont = Dela_Gothic_One({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
-  title: 'Song Typing Theater',
-  description: 'YouTube video lyrics timing tool',
+  title: 'Song Typing Theater（試用版）',
+  description: '非公式の試用版です。ローカルMP3の再生に対応しています。',
   icons: {
     icon: '/favicon.ico',
   },
@@ -56,6 +57,7 @@ export default function RootLayout({
           defaultTheme="system"
           enableSystem
         >
+          <TrialNotice />
           {children}
           <Toaster
             richColors

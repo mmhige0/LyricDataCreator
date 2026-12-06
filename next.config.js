@@ -2,19 +2,25 @@
 const nextConfig = {
   trailingSlash: true,
   async redirects() {
-    return [
-      {
-        source: '/:path*',
-        has: [{ type: 'host', value: 'lyric-data-creator\\.vercel\\.app' }],
-        destination: 'https://ldc.kayomodoki.com/:path*',
-        permanent: true,
-      },
+    const redirects = [
       {
         source: '/',
         destination: '/editor/',
         permanent: false,
       },
     ]
+
+    // Keep trial deployments separate from the production domain.
+    if (process.env.VERCEL_ENV !== 'preview') {
+      redirects.unshift({
+        source: '/:path*',
+        has: [{ type: 'host', value: 'lyric-data-creator\\.vercel\\.app' }],
+        destination: 'https://ldc.kayomodoki.com/:path*',
+        permanent: true,
+      })
+    }
+
+    return redirects
   },
   images: {
     remotePatterns: [
