@@ -400,6 +400,7 @@ export default function LyricsTypingApp() {
 
       <AppHeader
         title="Song Typing Theater"
+        badge="試用版"
         songTitle={songTitle || undefined}
         actions={
           <div

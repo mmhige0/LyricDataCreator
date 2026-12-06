@@ -1,17 +1,16 @@
-import Link from 'next/link'
 import { ReactNode } from 'react'
 import { Music2 } from 'lucide-react'
 import { ModeToggle } from '@/components/mode-toggle'
 
 interface AppHeaderProps {
   title: string
+  badge?: string
   subtitle?: string
   songTitle?: string
-  titleHref?: string
   actions?: ReactNode
 }
 
-export const AppHeader = ({ title, subtitle, songTitle, titleHref, actions }: AppHeaderProps) => {
+export const AppHeader = ({ title, badge, subtitle, songTitle, actions }: AppHeaderProps) => {
   return (
     <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 dark:bg-[hsl(var(--header))] dark:supports-[backdrop-filter]:bg-[hsl(var(--header)/0.95)]">
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-4">
@@ -21,17 +20,9 @@ export const AppHeader = ({ title, subtitle, songTitle, titleHref, actions }: Ap
               <Music2 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-primary">
-                {titleHref ? (
-                  <Link
-                    href={titleHref}
-                    className="transition-colors hover:opacity-80"
-                  >
-                    {title}
-                  </Link>
-                ) : (
-                  title
-                )}
+              <h1 className="flex flex-wrap items-center gap-2 text-3xl font-bold text-primary">
+                <span>{title}</span>
+                {badge && <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">{badge}</span>}
               </h1>
               {subtitle && (
                 <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>

@@ -495,6 +495,7 @@ export function TypingGameContent({
       {showHeader && (
         <AppHeader
           title="Song Typing Theater"
+          badge="試用版"
           subtitle="プレイ"
           songTitle={songTitle}
           actions={

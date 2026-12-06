@@ -22,7 +22,7 @@ export function SongPlayer({ song }: SongPlayerProps) {
 
   return (
     <div className="min-h-screen page-shell">
-      <AppHeader title="Song Typing Theater" songTitle={song.title} />
+      <AppHeader title="Song Typing Theater" badge="試用版" songTitle={song.title} />
 
       <div className={cn("pb-10")}>
         <TypingGameContent
