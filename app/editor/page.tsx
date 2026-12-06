@@ -179,18 +179,18 @@ export default function LyricsTypingApp() {
       toast.error("ページが登録されていません")
       return
     }
-    if (!youtubeUrl) {
-      toast.error("YouTube URLが設定されていません")
+    if (!youtubeUrl && !audioFileName) {
+      toast.error("再生音源が設定されていません")
       return
     }
 
     // 編集ビューからプレイビューに切り替える前に、
     // 一度既存の YouTube プレイヤーを破棄しておく。
     // これにより、プレイモードから戻ったあと再度 URL を読み込めるようにする。
-    resetPlayer()
+    if (!audioFileName) resetPlayer()
 
     setActiveView("play")
-  }, [scoreEntries, youtubeUrl, resetPlayer])
+  }, [scoreEntries, youtubeUrl, audioFileName, resetPlayer])
 
   const handleKeyDown = useKeyboardShortcuts({
     player,
@@ -353,7 +353,7 @@ export default function LyricsTypingApp() {
 
   const editorTabRef = useRef<HTMLButtonElement>(null)
   const playTabRef = useRef<HTMLButtonElement>(null)
-  const canPlay = scoreEntries.length > 0 && Boolean(youtubeUrl)
+  const canPlay = scoreEntries.length > 0 && Boolean(youtubeUrl || audioFileName)
 
   const handleExport = useCallback((event?: MouseEvent<HTMLButtonElement>) => {
     const format = event?.shiftKey ? 'lrc' : 'txt'
@@ -366,12 +366,12 @@ export default function LyricsTypingApp() {
     if (activeView === "editor") return
     setActiveView("editor")
     // DOM要素の準備を待ってからロード
-    if (youtubeUrl) {
+    if (youtubeUrl && !audioFileName) {
       setTimeout(() => {
         loadYouTubeVideo()
       }, 200)
     }
-  }, [activeView, youtubeUrl, loadYouTubeVideo])
+  }, [activeView, youtubeUrl, audioFileName, loadYouTubeVideo])
 
   const handleTabKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
@@ -465,6 +465,27 @@ export default function LyricsTypingApp() {
               songTitle={songTitle || "無題"}
               youtubeUrl={youtubeUrl}
               totalDuration={duration}
+              audioFileName={audioFileName || undefined}
+              externalPlayback={audioFileName ? {
+                player,
+                isPlaying,
+                currentTime,
+                duration,
+                playbackRate,
+                volume,
+                isMuted,
+                togglePlayPause,
+                seekBackward,
+                seekForward,
+                seekBackward1Second,
+                seekForward1Second,
+                seekToBeginning,
+                changePlaybackRate,
+                setPlayerVolume,
+                toggleMute,
+                seekTo,
+                seekToAndPlay,
+              } : undefined}
             />
           </div>
         ) : (

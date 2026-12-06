@@ -34,6 +34,11 @@ import {
 import { createDisplayWord } from "lyrics-typing-engine"
 
 const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2]
+type ExternalPlayback = Pick<ReturnType<typeof useYouTube>,
+  | 'player' | 'isPlaying' | 'currentTime' | 'duration' | 'playbackRate' | 'volume' | 'isMuted'
+  | 'togglePlayPause' | 'seekBackward' | 'seekForward' | 'seekBackward1Second' | 'seekForward1Second'
+  | 'seekToBeginning' | 'changePlaybackRate' | 'setPlayerVolume' | 'toggleMute' | 'seekTo' | 'seekToAndPlay'
+>
 
 const getNextPlaybackRate = (current: number, direction: "slower" | "faster"): number => {
   let index = PLAYBACK_RATES.findIndex((rate) => rate === current)
@@ -74,6 +79,8 @@ interface TypingGameContentProps {
   songTitle: string
   youtubeUrl: string
   totalDuration?: number
+  externalPlayback?: ExternalPlayback
+  audioFileName?: string
 }
 
 export function TypingGameContent({
@@ -83,6 +90,8 @@ export function TypingGameContent({
   songTitle,
   youtubeUrl,
   totalDuration,
+  externalPlayback,
+  audioFileName,
 }: TypingGameContentProps) {
   const [showPageList, setShowPageList] = useState(true)
   const [isTabEnabled, setIsTabEnabledState] = useState(true)
@@ -135,24 +144,24 @@ export function TypingGameContent({
   }
 
   const {
-    player,
-    isPlaying,
-    currentTime,
-    duration,
-    playbackRate,
-    volume,
-    isMuted,
-    togglePlayPause,
-    seekBackward,
-    seekForward,
-    seekBackward1Second,
-    seekForward1Second,
-    seekToBeginning,
-    changePlaybackRate,
-    setPlayerVolume,
-    toggleMute,
-    seekTo,
-    seekToAndPlay: seekToAndPlayRaw,
+    player: youtubePlayer,
+    isPlaying: youtubeIsPlaying,
+    currentTime: youtubeCurrentTime,
+    duration: youtubeDuration,
+    playbackRate: youtubePlaybackRate,
+    volume: youtubeVolume,
+    isMuted: youtubeIsMuted,
+    togglePlayPause: youtubeTogglePlayPause,
+    seekBackward: youtubeSeekBackward,
+    seekForward: youtubeSeekForward,
+    seekBackward1Second: youtubeSeekBackward1Second,
+    seekForward1Second: youtubeSeekForward1Second,
+    seekToBeginning: youtubeSeekToBeginning,
+    changePlaybackRate: youtubeChangePlaybackRate,
+    setPlayerVolume: youtubeSetPlayerVolume,
+    toggleMute: youtubeToggleMute,
+    seekTo: youtubeSeekTo,
+    seekToAndPlay: youtubeSeekToAndPlay,
     loadYouTubeVideo,
     isYouTubeAPIReady,
   } = useYouTube({
@@ -170,16 +179,36 @@ export function TypingGameContent({
     },
   })
 
+  const player = externalPlayback?.player ?? youtubePlayer
+  const isPlaying = externalPlayback?.isPlaying ?? youtubeIsPlaying
+  const currentTime = externalPlayback?.currentTime ?? youtubeCurrentTime
+  const duration = externalPlayback?.duration ?? youtubeDuration
+  const playbackRate = externalPlayback?.playbackRate ?? youtubePlaybackRate
+  const volume = externalPlayback?.volume ?? youtubeVolume
+  const isMuted = externalPlayback?.isMuted ?? youtubeIsMuted
+  const togglePlayPause = externalPlayback?.togglePlayPause ?? youtubeTogglePlayPause
+  const seekBackward = externalPlayback?.seekBackward ?? youtubeSeekBackward
+  const seekForward = externalPlayback?.seekForward ?? youtubeSeekForward
+  const seekBackward1Second = externalPlayback?.seekBackward1Second ?? youtubeSeekBackward1Second
+  const seekForward1Second = externalPlayback?.seekForward1Second ?? youtubeSeekForward1Second
+  const seekToBeginning = externalPlayback?.seekToBeginning ?? youtubeSeekToBeginning
+  const changePlaybackRate = externalPlayback?.changePlaybackRate ?? youtubeChangePlaybackRate
+  const setPlayerVolume = externalPlayback?.setPlayerVolume ?? youtubeSetPlayerVolume
+  const toggleMute = externalPlayback?.toggleMute ?? youtubeToggleMute
+  const seekTo = externalPlayback?.seekTo ?? youtubeSeekTo
+  const seekToAndPlayRaw = externalPlayback?.seekToAndPlay ?? youtubeSeekToAndPlay
+  const hasExternalPlayback = Boolean(externalPlayback)
+
   // マウント時に自動でロード
   useEffect(() => {
-    if (!youtubeUrl) return
+    if (hasExternalPlayback || !youtubeUrl) return
     if (!isYouTubeAPIReady) return
     // DOM要素の準備を待つ
     const timer = setTimeout(() => {
       loadYouTubeVideo()
     }, 200)
     return () => clearTimeout(timer)
-  }, [isYouTubeAPIReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hasExternalPlayback, isYouTubeAPIReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const showStartHint = !isPlaying && currentTime === 0
   const playbackRateRef = useRef(playbackRate)
@@ -514,10 +543,16 @@ export function TypingGameContent({
           {/* 左側: ゲーム画面 */}
           <div className="space-y-6 min-w-0 flex-1 w-full">
             <main className="bg-card text-card-foreground rounded-lg shadow-lg p-6 flex flex-col">
-              {/* YouTube 動画プレイヤー */}
-              <div className="flex justify-center mb-4">
-                <div id="typing-youtube-player" className="rounded-lg overflow-hidden" />
-              </div>
+              {/* 再生音源 */}
+              {hasExternalPlayback ? (
+                <div className="mb-4 rounded-lg border bg-muted/30 px-4 py-3 text-sm text-muted-foreground" aria-label="再生中の音源">
+                  MP3: {audioFileName}
+                </div>
+              ) : (
+                <div className="flex justify-center mb-4">
+                  <div id="typing-youtube-player" className="rounded-lg overflow-hidden" />
+                </div>
+              )}
 
               {/* 動画コントロール */}
               <div className="space-y-3 p-4 control-panel mb-4">
