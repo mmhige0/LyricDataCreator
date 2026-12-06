@@ -1,5 +1,5 @@
 import { captureTimestamp } from '@/lib/timestampCapture'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { extractVideoId } from '@/lib/youtubeUtils'
 import { youtubeErrors, handleError } from '@/lib/errorUtils'
 import type { YouTubePlayer } from '@/lib/types'
@@ -63,6 +63,9 @@ export const useYouTube = ({
   const [playbackRate, setPlaybackRate] = useState<number>(1)
   const [volume, setVolume] = useState<number>(100)
   const [isMuted, setIsMuted] = useState<boolean>(false)
+  const [audioFileName, setAudioFileName] = useState('')
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const audioUrlRef = useRef<string | null>(null)
 
   useEffect(() => {
     const setupYouTubeAPI = () => {
@@ -98,7 +101,7 @@ export const useYouTube = ({
   useEffect(() => {
     const storedVolume = getStoredVolume()
     setVolume(storedVolume)
-    if (player) {
+    if (player && !audioRef.current) {
       player.setVolume(storedVolume)
     }
   }, [player])
@@ -114,7 +117,7 @@ export const useYouTube = ({
     return () => clearInterval(interval)
   }, [player, isPlaying])
 
-  const resetPlayer = () => {
+  const resetPlayer = useCallback(() => {
     if (player) {
       try {
         player.destroy()
@@ -127,9 +130,62 @@ export const useYouTube = ({
     setIsPlaying(false)
     setCurrentTime(0)
     setDuration(0)
+    setVideoId("")
     setVideoTitle("")
     setChannelName("")
-  }
+    audioRef.current?.pause()
+    audioRef.current = null
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+    audioUrlRef.current = null
+    setAudioFileName('')
+  }, [player])
+
+  const loadAudioFile = useCallback((file: File) => {
+    resetPlayer()
+    const url = URL.createObjectURL(file)
+    const audio = new Audio(url)
+    audioRef.current = audio
+    audioUrlRef.current = url
+    setAudioFileName(file.name)
+    setIsLoadingVideo(true)
+    setIsMuted(false)
+    setPlaybackRate(1)
+    audio.volume = volume / 100
+    audio.onloadedmetadata = () => {
+      const audioDuration = Number.isFinite(audio.duration) ? audio.duration : 0
+      setDuration(audioDuration)
+      setIsLoadingVideo(false)
+      onDurationChange?.(audioDuration)
+    }
+    audio.onplay = () => { setIsPlaying(true); onPlayerStateChange?.(true) }
+    audio.onpause = () => { setCurrentTime(audio.currentTime); setIsPlaying(false); onPlayerStateChange?.(false) }
+    audio.onended = () => { setCurrentTime(audio.currentTime); setIsPlaying(false); onPlayerStateChange?.(false) }
+    audio.onerror = () => { setIsLoadingVideo(false); setIsPlaying(false) }
+
+    const audioPlayer: YouTubePlayer = {
+      pauseVideo: () => audio.pause(),
+      playVideo: () => { void audio.play().catch(() => {}) },
+      seekTo: (seconds) => { audio.currentTime = Math.max(0, Math.min(audio.duration || seconds, seconds)) },
+      getCurrentTime: () => audio.currentTime,
+      getDuration: () => Number.isFinite(audio.duration) ? audio.duration : 0,
+      getVideoData: () => ({ title: file.name }),
+      setPlaybackRate: rate => { audio.playbackRate = rate },
+      loadVideoById: () => {},
+      getPlayerState: () => audio.paused ? 2 : 1,
+      getVolume: () => Math.round(audio.volume * 100),
+      setVolume: nextVolume => { audio.volume = Math.max(0, Math.min(100, nextVolume)) / 100 },
+      mute: () => { audio.muted = true },
+      unMute: () => { audio.muted = false },
+      isMuted: () => audio.muted,
+      destroy: () => { audio.pause() },
+    }
+    setPlayer(audioPlayer)
+    setVideoId('local-audio')
+    setVideoTitle(file.name)
+    setCurrentTime(0)
+    setIsLoadingVideo(false)
+    onPlayerReady?.(audioPlayer)
+  }, [onDurationChange, onPlayerReady, onPlayerStateChange, resetPlayer, volume])
 
   const updateVideoMetadata = useCallback((currentPlayer: YouTubePlayer | null) => {
     if (!currentPlayer?.getVideoData) return
@@ -151,10 +207,13 @@ export const useYouTube = ({
       return
     }
 
+    const replacingAudio = Boolean(audioRef.current)
+    if (replacingAudio) resetPlayer()
+
     setIsLoadingVideo(true)
     setVideoId(id)
 
-    if (player) {
+    if (player && !replacingAudio) {
       player.loadVideoById(id)
       // 新しい動画の総時間を取得するためのタイマーを設定
       setTimeout(() => {
@@ -236,9 +295,15 @@ export const useYouTube = ({
     onPlayerReady,
     onPlayerStateChange,
     player,
+    resetPlayer,
     updateVideoMetadata,
     youtubeUrl,
   ])
+
+  useEffect(() => () => {
+    audioRef.current?.pause()
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+  }, [])
 
   const togglePlayPause = () => {
     if (player) {
@@ -292,6 +357,15 @@ export const useYouTube = ({
       if (clampedVolume > 0 && isMuted) {
         setIsMuted(false)
       }
+    } else if (audioRef.current) {
+      const clampedVolume = Math.max(0, Math.min(100, newVolume))
+      audioRef.current.volume = clampedVolume / 100
+      setVolume(clampedVolume)
+      localStorage.setItem(VOLUME_STORAGE_KEY, clampedVolume.toString())
+      if (clampedVolume > 0 && isMuted) {
+        audioRef.current.muted = false
+        setIsMuted(false)
+      }
     }
   }
 
@@ -308,6 +382,9 @@ export const useYouTube = ({
         player.mute()
         setIsMuted(true)
       }
+    } else if (audioRef.current) {
+      audioRef.current.muted = !isMuted
+      setIsMuted(!isMuted)
     }
   }
 
@@ -370,5 +447,7 @@ export const useYouTube = ({
     getCurrentTimestamp,
     seekToInput,
     resetPlayer,
+    audioFileName,
+    loadAudioFile,
   }
 }

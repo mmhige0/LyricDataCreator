@@ -49,6 +49,8 @@ export default function LyricsTypingApp() {
     isLoadingVideo,
     loadYouTubeVideo,
     player,
+    audioFileName,
+    loadAudioFile,
     isPlaying,
     currentTime,
     duration,
@@ -290,6 +292,15 @@ export default function LyricsTypingApp() {
     void extractSongMetadata()
   }, [extractSongMetadata, loadYouTubeVideo])
 
+  const handleAudioFileSelected = useCallback((file: File) => {
+    if (!file.name.toLowerCase().endsWith('.mp3')) {
+      toast.error('MP3ファイルを選択してください。')
+      return
+    }
+    loadAudioFile(file)
+    setSongTitle(current => current || file.name.replace(/\.mp3$/i, ''))
+  }, [loadAudioFile, setSongTitle])
+
   const handleRestoreDraft = useCallback(
     (sessionId: string) => {
       hasRestoredDraftRef.current = true
@@ -465,6 +476,8 @@ export default function LyricsTypingApp() {
                   setYoutubeUrl={setYoutubeUrl}
                   videoId={videoId}
                   player={player}
+                  audioFileName={audioFileName}
+                  onSelectAudioFile={handleAudioFileSelected}
                   isPlaying={isPlaying}
                   currentTime={currentTime}
                   duration={duration}
