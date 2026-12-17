@@ -41,7 +41,7 @@
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "eslint": "^10.17.0",
-    "eslint-config-next": "^16.5.2",
+    "eslint-config-next": "^16.5.3",
     "jsdom": "^31.3.0",
     "prisma": "^7.10.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
