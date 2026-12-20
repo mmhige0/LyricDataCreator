@@ -85,7 +85,7 @@ it.each([
   expect(document.activeElement).toBe(field('a', 2))
 })
 it('moves across all pages with Ctrl arrows, positions the caret and commits edits', async () => {
-  await act(async () => score.setScoreEntries(previous => previous.map(entry => entry.id === 'b' ? { ...entry, lyrics: ['', '', '', 'カナ'] } : entry)))
+  await act(async () => score.setScoreEntries(score.scoreEntries.map(entry => entry.id === 'b' ? { ...entry, lyrics: ['', '', '', 'カナ'] } : entry)))
   await act(async () => field('a', 1).focus())
   await key(field('a', 1), 'ArrowDown', { ctrlKey: true })
   expect(document.activeElement).toBe(field('b', 3))
@@ -165,7 +165,7 @@ it('updates the selected page timestamp after editing ends and preserves selecti
   expect(score.selectedLyrics).toEqual({ id: 'a', line: 1 })
   expect(score.inlineEditing).toBeNull()
   await act(async () => score.undoLastOperation())
-  expect(score.scoreEntries.find(entry => entry.id === 'a')?.timestamp).toBe(0)
+  expect(score.scoreEntries.find(entry => entry.id === 'a')?.timestamp).toBe(0.1)
 })
 
 it('Ctrl+Enter adds chronologically after committing the field, focuses it and preserves undo', async () => {
@@ -174,7 +174,7 @@ it('Ctrl+Enter adds chronologically after committing the field, focuses it and p
   await key(field('b', 1), 'Enter', { ctrlKey: true })
   await act(async () => { frames.splice(0).forEach(fn => fn(0)) })
   const added = score.scoreEntries[1]
-  expect(score.scoreEntries.map(e => e.timestamp)).toEqual([0, 0, 10])
+  expect(score.scoreEntries.map(e => e.timestamp)).toEqual([0.1, 0.1, 10])
   expect(document.activeElement).toBe(field(added.id, 0))
   expect(score.scoreEntries[2].lyrics[1]).toBe('カナ')
   await key(field(added.id, 0), 'Enter', { ctrlKey: true, repeat: true })
@@ -189,7 +189,7 @@ it('appends on Down from the last line, normalizes before the undo snapshot, and
   await act(async () => score.changeInlineLyrics('b', 3, 'カナ'))
   await key(field('b', 3), 'ArrowDown')
   const added = score.scoreEntries[2]
-  expect(added.timestamp).toBe(0)
+  expect(added.timestamp).toBe(0.1)
   expect(document.activeElement).toBe(field(added.id, 0))
   expect(score.scoreEntries[1].lyrics[3]).toBe('カナ')
   await act(async () => window.dispatchEvent(new Event('pagehide')))
@@ -225,22 +225,22 @@ it('Down within the final page only moves to the next line', async () => {
   expect(score.scoreEntries).toHaveLength(2)
   expect(document.activeElement).toBe(field('b', 2))
 })
-it('adds a first page at zero and appends after the last page', async () => {
+it('adds a first page at 0.10 and appends after the last page', async () => {
   await act(async () => score.setScoreEntries([]))
   await act(async () => score.addEmptyScoreEntry())
   await act(async () => { frames.splice(0).forEach(fn => fn(0)) })
   const first = score.scoreEntries[0]
-  expect(first.timestamp).toBe(0)
+  expect(first.timestamp).toBe(0.1)
   expect(document.activeElement).toBe(field(first.id, 0))
   await key(field(first.id, 0), 'ArrowDown', { altKey: true })
-  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0, 0])
+  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0.1, 0.1])
   expect(new Set(score.scoreEntries.map(entry => entry.id)).size).toBe(2)
 })
 it('inserts directly after a page even when adjacent timestamps match', async () => {
   await act(async () => score.setScoreEntries(score.scoreEntries.map(entry => ({ ...entry, timestamp: 10 }))))
   await act(async () => score.addEmptyScoreEntry('a'))
   expect(score.scoreEntries[0].id).toBe('a')
-  expect(score.scoreEntries[1].timestamp).toBe(0)
+  expect(score.scoreEntries[1].timestamp).toBe(0.1)
   expect(score.scoreEntries[2].id).toBe('b')
 })
 
@@ -249,7 +249,7 @@ it('inserts before the first page, focuses it and preserves undo/redo and draft 
   await act(async () => score.addEmptyScoreEntry('a', 'before'))
   await act(async () => { frames.splice(0).forEach(fn => fn(0)) })
   const first = score.scoreEntries[0]
-  expect(first.timestamp).toBe(0)
+  expect(first.timestamp).toBe(0.1)
   expect(score.scoreEntries.map(entry => entry.id)).toEqual([first.id, 'a', 'b'])
   expect(document.activeElement).toBe(field(first.id, 0))
   await act(async () => window.dispatchEvent(new Event('pagehide')))
@@ -260,12 +260,12 @@ it('inserts before the first page, focuses it and preserves undo/redo and draft 
   await act(async () => score.redoLastOperation())
   expect(score.scoreEntries[0]).toEqual(first)
 })
-it('inserts before a middle page and at zero without making negative timestamps', async () => {
+it('inserts before a middle page and at the minimum timestamp', async () => {
   await act(async () => score.addEmptyScoreEntry('b', 'before'))
-  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0, 0, 10])
+  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0.1, 0.1, 10])
   expect(score.scoreEntries[2].id).toBe('b')
   await act(async () => score.addEmptyScoreEntry('a', 'before'))
-  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0, 0, 0, 10])
+  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0.1, 0.1, 0.1, 10])
   expect(score.scoreEntries[1].id).toBe('a')
   await act(async () => score.addEmptyScoreEntry('missing', 'before'))
   expect(score.scoreEntries).toHaveLength(4)

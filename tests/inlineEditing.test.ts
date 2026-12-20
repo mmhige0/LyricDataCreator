@@ -156,13 +156,13 @@ describe('page controls', () => {
     await act(async () => persistence.flush())
     expect(loadDraft('test-session')?.scoreEntries).toEqual(entries)
   })
-  it('commits zero and decimal timestamps, reorders, and supports undo/redo', async () => {
+  it('clamps zero and commits decimal timestamps, reorders, and supports undo/redo', async () => {
     await act(async () => score.updateInlineTimestamp('0', 'two'))
     expect(score.scoreEntries.map(e => e.id)).toEqual(['two', 'one'])
     await act(async () => score.updateInlineTimestamp('30.25', 'two'))
     expect(score.scoreEntries[1].timestamp).toBe(30.25)
     await act(async () => score.undoLastOperation())
-    expect(score.scoreEntries[0].timestamp).toBe(0)
+    expect(score.scoreEntries[0].timestamp).toBe(0.1)
     await act(async () => score.redoLastOperation())
     expect(score.scoreEntries[1].timestamp).toBe(30.25)
   })
