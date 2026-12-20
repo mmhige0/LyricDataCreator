@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { PointerEvent as ReactPointerEvent } from "react"
 import useSWRInfinite from "swr/infinite"
+import { loadSongs, getSongsPage, getRandomSongs } from "@/lib/songCatalog"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { Input } from "@/components/ui/input"
@@ -64,31 +65,7 @@ const getYouTubeThumbnailUrl = (youtubeUrl: string) => {
 }
 
 const fetchSongs = async ([, params]: SongsKey): Promise<SongsResponse> => {
-  const searchParams = new URLSearchParams({
-    page: String(params.page),
-    limit: String(SONGS_PAGE_SIZE),
-    sortKey: params.sortKey,
-    sortDir: params.sortDirection,
-  })
-
-  if (params.search) {
-    searchParams.set("search", params.search)
-  }
-  if (params.levelMin !== null) {
-    searchParams.set("levelMin", String(params.levelMin))
-  }
-  if (params.levelMax !== null) {
-    searchParams.set("levelMax", String(params.levelMax))
-  }
-
-  const response = await fetch(`/api/songs?${searchParams.toString()}`)
-
-  if (!response.ok) {
-    const error = new Error(`Failed to load songs: ${response.status}`)
-    throw error
-  }
-
-  return (await response.json()) as SongsResponse
+  return getSongsPage(await loadSongs(), { ...params, pageSize: SONGS_PAGE_SIZE })
 }
 
 export function SongsTable({
@@ -323,22 +300,12 @@ export function SongsTable({
     setRandomLoading(true)
     setRandomError(null)
     try {
-      const params = new URLSearchParams({ limit: String(RANDOM_SONG_COUNT) })
-      if (search.trim()) {
-        params.set("search", search.trim())
-      }
-      if (appliedLevelRange?.min != null) {
-        params.set("levelMin", String(appliedLevelRange.min))
-      }
-      if (appliedLevelRange?.max != null) {
-        params.set("levelMax", String(appliedLevelRange.max))
-      }
-
-      const response = await fetch(`/api/songs/random?${params.toString()}`)
-      if (!response.ok) {
-        throw new Error(`ランダム取得に失敗しました (${response.status})`)
-      }
-      const payload = (await response.json()) as SongsResponse
+      const payload = getRandomSongs(await loadSongs(), {
+        search,
+        levelMin: appliedLevelRange?.min,
+        levelMax: appliedLevelRange?.max,
+        limit: RANDOM_SONG_COUNT,
+      })
       setRandomSongs(payload)
       setRandomSorted(false)
     } catch (requestError) {
@@ -402,7 +369,7 @@ export function SongsTable({
   }
 
   const handleRowNavigate = useCallback((id: number) => {
-    router.push(`/songs/${id}`)
+    router.push(`/songs/play/?id=${id}`)
   }, [router])
 
   useEffect(() => {

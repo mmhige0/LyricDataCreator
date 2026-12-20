@@ -1,217 +1,80 @@
-// ========================================
-// 歌詞データインポートスクリプト
-// ========================================
-// スプレッドシートと Drive フォルダから歌詞データを API にインポート
-// セットアップ手順は common.gs を参照
-// ========================================
-
-const IMPORT_ENDPOINT = '/api/import-songs'
-const LAST_SCAN_AT_KEY = 'LAST_SCAN_AT'
-
-const IMPORT_COLUMN_MAP = {
-  '曲番': 'file',
-  '曲URL': 'youtube',
-  '曲名': 'title',
-  'アーティスト名': 'artist',
-  '難易度': 'level',
-}
-
+// 週1回の完全スナップショット。曲の追加・修正・難易度更新を一括反映する。
 function main() {
-  const folder = DriveApp.getFolderById(CONFIG.folderId)
-  const sheetInfo = loadImportSheetData(CONFIG.spreadsheetId, CONFIG.sheetName)
-  const lastScanAt = getLastScanAt()
-
-  if (!sheetInfo.entries.length) {
-    Logger.log('有効な行がありません（曲番が空、またはシートが空です）')
-    return
+  const lock = LockService.getScriptLock()
+  lock.waitLock(30000)
+  try {
+    publishCharts_()
+  } finally {
+    lock.releaseLock()
   }
-
-  const importSecret = getImportSecret()
-  if (!importSecret) {
-    Logger.log('IMPORT_SECRETが未設定です')
-    return
-  }
-
-  const fileMap = buildFileMap(folder)
-  const latestFileUpdatedAt = getLatestUpdatedAt(fileMap)
-
-  const songsToImport = []
-
-  sheetInfo.entries.forEach(entry => {
-    const result = buildSongResult(fileMap, entry, lastScanAt)
-    if (!result.song) {
-      return
-    }
-    songsToImport.push({ song: result.song })
-  })
-
-  if (!songsToImport.length) {
-    Logger.log('送信可能な曲がありません')
-    setLastScanAt(latestFileUpdatedAt)
-    return
-  }
-
-  const chunks = chunkArray(songsToImport, CONFIG.maxSongsPerImport || 100)
-  Logger.log('送信対象: %s 曲 / リクエスト分割数: %s', songsToImport.length, chunks.length)
-
-  const endpoint = CONFIG.baseUrl + IMPORT_ENDPOINT
-
-  chunks.forEach((chunk, idx) => {
-    Logger.log('送信開始 (%s/%s) %s件', idx + 1, chunks.length, chunk.length)
-    const payload = {
-      noUpdate: CONFIG.noUpdate,
-      truncate: false,
-      songs: chunk.map(item => item.song),
-    }
-    const result = importSongsBatch(endpoint, payload, importSecret)
-    const results = result && result.results ? result.results : []
-
-    chunk.forEach((item, itemIdx) => {
-      const res = results[itemIdx] || {}
-      const status = res.status || 'unknown'
-      const title = res.title || item.song.title
-      Logger.log('%s / %s / %s', item.song.fileName, title, status)
-      const updated = status === 'updated' || status === 'created'
-
-      if (updated) {
-        Logger.log('%s / %s / 送信成功', item.song.fileName, title)
-      }
-    })
-    Logger.log('送信完了 (%s/%s)', idx + 1, chunks.length)
-  })
-
-  setLastScanAt(latestFileUpdatedAt)
-
-  // インポート後に全曲の難易度を更新
-  Logger.log('--- 難易度更新を開始 ---')
-  updateAllLevels(CONFIG.spreadsheetId, CONFIG.sheetName)
 }
 
-function buildFileMap(folder) {
-  const map = {}
+function publishCharts_() {
+  const spreadsheet = SpreadsheetApp.openById(CONFIG.spreadsheetId)
+  const sheet = CONFIG.sheetName ? spreadsheet.getSheetByName(CONFIG.sheetName) : spreadsheet.getSheets()[0]
+  if (!sheet) throw new Error('曲一覧シートがありません')
+  const [headers, ...rows] = sheet.getDataRange().getDisplayValues()
+  const column = name => {
+    const index = headers.map(value => value.trim()).indexOf(name)
+    if (index < 0) throw new Error('列がありません: ' + name)
+    return index
+  }
+  const cols = ['曲番', '曲名', 'アーティスト名', '曲URL', '難易度'].map(column)
+  const folder = DriveApp.getFolderById(CONFIG.folderId)
   const files = folder.getFiles()
-
+  const byName = new Map()
   while (files.hasNext()) {
     const file = files.next()
     const name = file.getName()
-    if (name.toLowerCase().endsWith('.txt')) {
-      map[name] = {
-        file,
-        updatedAt: file.getLastUpdated().getTime(),
-      }
-    }
+    if (!name.toLowerCase().endsWith('.txt')) continue
+    if (byName.has(name)) throw new Error('ファイル名が重複しています: ' + name)
+    byName.set(name, file)
   }
-  return map
-}
-
-function getLastScanAt() {
-  const raw = PropertiesService.getScriptProperties().getProperty(LAST_SCAN_AT_KEY)
-  if (!raw) return 0
-  const parsed = Date.parse(raw)
-  return Number.isNaN(parsed) ? 0 : parsed
-}
-
-function setLastScanAt(timestamp) {
-  if (!timestamp || timestamp <= 0) return
-  PropertiesService.getScriptProperties().setProperty(
-    LAST_SCAN_AT_KEY,
-    new Date(timestamp).toISOString(),
-  )
-}
-
-function getLatestUpdatedAt(fileMap) {
-  let latest = 0
-  Object.keys(fileMap).forEach(name => {
-    const updatedAt = fileMap[name].updatedAt || 0
-    if (updatedAt > latest) latest = updatedAt
+  const ids = new Set()
+  const songs = []
+  const entries = []
+  rows.forEach((row, index) => {
+    const [number, title, artist, youtubeUrl, level] = cols.map(col => row[col].trim())
+    if (!number) return
+    const rawId = number.replace(/\.txt$/i, '')
+    const id = Number(rawId)
+    if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(id) || id <= 0 || ids.has(id) || !title || !youtubeUrl) {
+      throw new Error('曲情報が不正です: ' + (index + 2) + '行目')
+    }
+    const file = byName.get(rawId + '.txt') || byName.get(String(id).padStart(3, '0') + '.txt') || byName.get(id + '.txt')
+    if (!file) throw new Error('譜面ファイルがありません: ' + number)
+    const txtContent = file.getBlob().getDataAsString('UTF-8')
+    if (!txtContent.trim()) throw new Error('譜面ファイルが空です: ' + number)
+    ids.add(id)
+    const song = { id, title, artist: artist || null, youtubeUrl, level: level || null }
+    songs.push(song)
+    entries.push({ path: 'songs/' + id + '.json', mode: '100644', type: 'blob', content: JSON.stringify({ ...song, txtContent }) + '\n' })
   })
-  return latest
-}
+  if (!songs.length) throw new Error('空の曲一覧は公開しません')
+  songs.sort((a, b) => a.id - b.id)
+  entries.push({ path: 'songs.json', mode: '100644', type: 'blob', content: JSON.stringify(songs) + '\n' })
 
-function buildSongResult(fileMap, entry, lastScanAt) {
-  const { meta } = entry
-  const fileName = meta.file.endsWith('.txt') ? meta.file : `${meta.file}.txt`
-  const fileInfo = fileMap[fileName]
-
-  if (!fileInfo) return { song: null, reason: 'missingFile' }
-  if (!meta.youtube || !meta.title) return { song: null, reason: 'missingRequired' }
-  if (lastScanAt && fileInfo.updatedAt <= lastScanAt) {
-    return { song: null, reason: 'notUpdated' }
+  // 1つのスナップショットとしてコミット。既存のワークフロー等は保持する。
+  const refPath = '/git/refs/heads/' + encodeURIComponent(CONFIG.branch)
+  const head = githubRequest_('get', refPath).object.sha
+  const base = githubRequest_('get', '/git/commits/' + head).tree.sha
+  const root = githubRequest_('get', '/git/trees/' + base)
+  const newCharts = githubRequest_('post', '/git/trees', { tree: entries }).sha
+  const previous = root.tree.find(entry => entry.path === 'charts')
+  if (previous && previous.sha === newCharts) {
+    Logger.log('変更なし: ' + songs.length + '曲')
+    return
   }
-
-  const blob = fileInfo.file.getBlob()
-  const txtContent = blob.getDataAsString('UTF-8')
-  Logger.log('読み込み完了: %s (%s bytes)', fileName, txtContent.length)
-
-  return {
-    reason: null,
-    song: {
-      fileName,
-      title: meta.title,
-      youtubeUrl: meta.youtube,
-      artist: meta.artist || undefined,
-      level: meta.level || undefined,
-      txtContent,
-    },
-  }
-}
-
-function loadImportSheetData(spreadsheetId, sheetName) {
-  if (!spreadsheetId) return { entries: [], sheet: null }
-
-  const ss = SpreadsheetApp.openById(spreadsheetId)
-  const sheet = sheetName ? ss.getSheetByName(sheetName) : ss.getSheets()[0]
-
-  if (!sheet) {
-    Logger.log('シートが見つかりません: %s', sheetName || '先頭シート')
-    return { entries: [], sheet: null }
-  }
-
-  const [headers, ...rows] = sheet.getDataRange().getValues()
-  const colMap = headers.map(h => IMPORT_COLUMN_MAP[String(h).trim()] || '')
-
-  const entries = rows
-    .map((row, idx) => parseImportRow(row, colMap, idx + 2))
-    .filter(Boolean)
-
-  return { entries, sheet }
-}
-
-function parseImportRow(row, colMap, rowIndex) {
-  const meta = {}
-  colMap.forEach((key, idx) => {
-    if (key) meta[key] = String(row[idx] || '').trim()
-  })
-
-  if (!meta.file) return null
-
-  return {
-    meta,
-  }
-}
-
-function importSongsBatch(endpoint, payload, importSecret) {
-  try {
-    const res = fetchJsonWithRedirect('post', endpoint, payload, importSecret)
-    const statusCode = res.getResponseCode()
-    const content = res.getContentText() || ''
-    let body
-
-    try {
-      body = JSON.parse(content)
-    } catch (error) {
-      Logger.log('エラー: status=%s / JSON解析失敗: %s / body=%s', statusCode, error.message, content || '(empty)')
-      return { results: [] }
-    }
-
-    if (body && body.results && Array.isArray(body.results)) {
-      return { results: body.results }
-    }
-
-    Logger.log('エラー: status=%s / レスポンス形式不正 / body=%s', statusCode, content || '(empty)')
-  } catch (error) {
-    Logger.log('エラー: %s', error.message)
-  }
-
-  return { results: [] }
+  const newRoot = githubRequest_('post', '/git/trees', {
+    base_tree: base,
+    tree: [{ path: 'charts', mode: '040000', type: 'tree', sha: newCharts }],
+  }).sha
+  const commit = githubRequest_('post', '/git/commits', {
+    message: 'Update practice charts',
+    tree: newRoot,
+    parents: [head],
+  }).sha
+  // force:false により、並行更新を上書きしない。
+  githubRequest_('patch', refPath, { sha: commit, force: false })
+  Logger.log('更新完了: ' + songs.length + '曲')
 }

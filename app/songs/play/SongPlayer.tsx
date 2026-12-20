@@ -15,6 +15,7 @@ interface SongPlayerProps {
     youtubeUrl: string
     level: string | null
     scoreEntries: ScoreEntry[]
+    duration: number
   }
 }
 
@@ -32,6 +33,7 @@ export function SongPlayer({ song }: SongPlayerProps) {
           scoreEntries={song.scoreEntries}
           songTitle={song.title}
           youtubeUrl={song.youtubeUrl}
+          totalDuration={song.duration}
         />
       </div>
 

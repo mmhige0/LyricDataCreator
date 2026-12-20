@@ -4,15 +4,15 @@
 - Next.js 16 App Router lives in `app/` (`layout.tsx`, `page.tsx`) with global styles in `app/globals.css`.
 - Reusable view logic sits in `components/` (shared UI in `components/ui/`), custom hooks in `hooks/`, helpers in `lib/`, and shared types in `types/`.
 - Static assets belong in `public/`.
-- Production build output lives in `.next/` after `npm run build`; treat it as generated (Vercel deployment target).
+- Production static build output lives in `out/` after `npm run build`; treat it as generated (Cloudflare Workers Static Assets).
 
 ## Build, Test, and Development Commands
 - `npm run dev` — start the local dev server at `http://localhost:3000`.
-- `npm run lint` / `npm run type-check` — ESLint (Next config) and TypeScript strict checks (`type-check` runs `prisma generate`).
+- `npm run lint` / `npm run type-check` — ESLint (Next config) and TypeScript strict checks.
 - `npm run test` — runs lint, type-check, unit tests, then `next build` to ensure the app still builds.
-- `npm run build` — runs `prisma generate` then `next build` for Vercel deployment (no GitHub Pages basePath/assetPrefix).
-- `npm run preview` — build then run `next start` for a pre-deploy check.
-- Prisma config loads `.env` via `dotenv/config`; CI must provide `DATABASE_URL` explicitly (GitHub Actions does not have `.env`).
+- `npm run build` — stages an empty local catalog if necessary, then runs `next build` for static export.
+- `npm run preview` — build then run `wrangler dev` for a pre-deploy check including Worker APIs.
+- Worker secrets are configured through Cloudflare or local `.dev.vars`; never commit secrets or real chart data.
 
 ## Coding Style & Naming Conventions
 - TypeScript with strict mode; prefer named functional components. Indent with 2 spaces, single quotes, and trailing commas where sensible.
@@ -37,7 +37,7 @@
 - Always run the app verification and lint checks before committing.
 
 ## Security & Configuration Tips
-- The app targets Vercel (root path) now; asset URLs assume deployment at the domain root.
+- The app targets Cloudflare Workers (root path); asset URLs assume deployment at the domain root.
 - Avoid committing generated build artifacts or large datasets; keep secrets out of config and favor environment variables when adding new integrations.
 
 ## useEffect Usage Guidelines
