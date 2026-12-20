@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, type Dispatch, type SetStateAction } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import type { ScoreEntry, LyricsArray, YouTubePlayer, CentralPop, TimingTarget, TextAlign } from '@/lib/types'
 import { defaultDecorationAligns } from '@/lib/decorationFormat'
 import { normalizeDecoration } from '@/lib/decorationText'
@@ -11,6 +11,7 @@ import { updateLyricsLine, finishLyricsLine } from '@/lib/inlineLyrics'
 import { captureTimestamp, clampPageTimestamp, DEFAULT_TIMESTAMP_OFFSET, MIN_PAGE_TIMESTAMP } from '@/lib/timestampCapture'
 
 const MAX_HISTORY = 15
+const PAGE_TIMESTAMP_CORRECTION_MESSAGE = 'ページの開始時刻は0.10秒以上に補正されます。'
 
 interface AppState {
   scoreEntries: ScoreEntry[]
@@ -25,13 +26,13 @@ interface UseScoreManagementProps {
 export const useScoreManagement = ({ currentTime, currentPlayer }: UseScoreManagementProps) => {
   const [scoreEntries, setScoreEntries] = useState<ScoreEntry[]>([])
   // Normalize imported files and restored drafts without changing central pop timings.
-  const replaceScoreEntries = useCallback<Dispatch<SetStateAction<ScoreEntry[]>>>(value => {
-    setScoreEntries(prev => {
-      const entries = typeof value === 'function' ? value(prev) : value
-      return entries.map(entry => entry.timestamp < MIN_PAGE_TIMESTAMP
-        ? { ...entry, timestamp: MIN_PAGE_TIMESTAMP }
-        : entry)
-    })
+  const replaceScoreEntries = useCallback((entries: ScoreEntry[]) => {
+    if (entries.some(entry => entry.timestamp < MIN_PAGE_TIMESTAMP)) {
+      toast.info(PAGE_TIMESTAMP_CORRECTION_MESSAGE)
+    }
+    setScoreEntries(entries.map(entry => entry.timestamp < MIN_PAGE_TIMESTAMP
+      ? { ...entry, timestamp: MIN_PAGE_TIMESTAMP }
+      : entry))
   }, [])
   const [centralPops, setCentralPops] = useState<CentralPop[]>([])
   const [timestampOffset, setTimestampOffsetState] = useState<number>(DEFAULT_TIMESTAMP_OFFSET)
@@ -188,7 +189,12 @@ export const useScoreManagement = ({ currentTime, currentPlayer }: UseScoreManag
   const adjustTimings = (offset: number, target: TimingTarget) => {
     if (!Number.isFinite(offset)) return
     saveCurrentState()
-    if (target !== 'pops') setScoreEntries(prev => prev.map(entry => ({ ...entry, timestamp: clampPageTimestamp(entry.timestamp + offset) })))
+    if (target !== 'pops') {
+      if (scoreEntries.some(entry => entry.timestamp + offset < MIN_PAGE_TIMESTAMP)) {
+        toast.info(PAGE_TIMESTAMP_CORRECTION_MESSAGE)
+      }
+      setScoreEntries(prev => prev.map(entry => ({ ...entry, timestamp: clampPageTimestamp(entry.timestamp + offset) })))
+    }
     if (target !== 'pages') setCentralPops(prev => prev.map(pop => ({ ...pop, timestamp: Math.max(0, pop.timestamp + offset) })))
   }
 
@@ -201,6 +207,7 @@ export const useScoreManagement = ({ currentTime, currentPlayer }: UseScoreManag
       return false
     }
     const time = clampPageTimestamp(parsed)
+    if (parsed < MIN_PAGE_TIMESTAMP) toast.info(PAGE_TIMESTAMP_CORRECTION_MESSAGE)
     if (scoreEntries.find(entry => entry.id === id)?.timestamp === time) return true
     if (inlineEditing?.id === id) checkpointInlineEdit()
     else saveCurrentState()
@@ -314,9 +321,11 @@ export const useScoreManagement = ({ currentTime, currentPlayer }: UseScoreManag
     const targetIndex = targetId ? scoreEntries.findIndex(entry => entry.id === targetId) : scoreEntries.length - 1
     if (targetId && targetIndex < 0) return
     const index = targetId && position === 'before' ? targetIndex - 1 : targetIndex
+    const capturedTime = currentPlayer ? captureTimestamp(currentPlayer.getCurrentTime(), timestampOffset, currentPlayer.getDuration()) : 0
+    if (capturedTime < MIN_PAGE_TIMESTAMP) toast.info(PAGE_TIMESTAMP_CORRECTION_MESSAGE)
     const newEntry: ScoreEntry = {
       id: `entry_${crypto.randomUUID()}`,
-      timestamp: clampPageTimestamp(currentPlayer ? captureTimestamp(currentPlayer.getCurrentTime(), timestampOffset, currentPlayer.getDuration()) : 0),
+      timestamp: clampPageTimestamp(capturedTime),
       lyrics: ['', '', '', ''],
     }
     saveCurrentState()

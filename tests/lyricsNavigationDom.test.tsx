@@ -85,7 +85,7 @@ it.each([
   expect(document.activeElement).toBe(field('a', 2))
 })
 it('moves across all pages with Ctrl arrows, positions the caret and commits edits', async () => {
-  await act(async () => score.setScoreEntries(previous => previous.map(entry => entry.id === 'b' ? { ...entry, lyrics: ['', '', '', 'カナ'] } : entry)))
+  await act(async () => score.setScoreEntries(score.scoreEntries.map(entry => entry.id === 'b' ? { ...entry, lyrics: ['', '', '', 'カナ'] } : entry)))
   await act(async () => field('a', 1).focus())
   await key(field('a', 1), 'ArrowDown', { ctrlKey: true })
   expect(document.activeElement).toBe(field('b', 3))

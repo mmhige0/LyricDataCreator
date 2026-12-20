@@ -6,7 +6,7 @@ import { createLrcFromScoreEntries, parseLrcToScoreEntries } from '@/lib/lrcUtil
 
 interface FileOperationsProps {
   scoreEntries: ScoreEntry[]
-  setScoreEntries: React.Dispatch<React.SetStateAction<ScoreEntry[]>>
+  setScoreEntries: (entries: ScoreEntry[]) => void
   centralPops: CentralPop[]
   setCentralPops: React.Dispatch<React.SetStateAction<CentralPop[]>>
   onBeforeImport: () => void

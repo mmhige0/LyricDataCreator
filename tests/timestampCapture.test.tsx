@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useScoreManagement } from '../hooks/useScoreManagement'
 import { TimestampOffsetControl } from '../components/TimestampOffsetControl'
+import { toast } from 'sonner'
 import { captureTimestamp } from '../lib/timestampCapture'
 import type { YouTubePlayer } from '../lib/types'
 import { POP_DEFAULTS } from '../lib/scoreFormat'
@@ -12,6 +13,7 @@ vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.f
 let root: Root
 let host: HTMLDivElement
 let score: ReturnType<typeof useScoreManagement>
+const correctionMessage = 'ページの開始時刻は0.10秒以上に補正されます。'
 const time = vi.fn(() => 30)
 const player = { getCurrentTime: time, getDuration: () => 120 } as unknown as YouTubePlayer
 function Harness() {
@@ -22,6 +24,7 @@ function Harness() {
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('requestAnimationFrame', vi.fn())
+  vi.clearAllMocks()
   localStorage.clear(); time.mockReturnValue(30)
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
 })
@@ -175,4 +178,41 @@ it('clamps restored page timestamps and bulk shifts while leaving pop timings un
   await act(async () => score.undoLastOperation())
   expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0.1, 0.1, 0.1, 0.5])
   expect(score.centralPops[0].timestamp).toBe(0.09)
+})
+
+
+it('notifies only when a page timestamp is corrected, including unchanged clamped values', async () => {
+  await act(async () => root.render(<Harness />))
+  time.mockReturnValue(0.25)
+  await act(async () => score.addEmptyScoreEntry())
+  const id = score.scoreEntries[0].id
+  expect(score.scoreEntries[0].timestamp).toBe(0.1)
+  expect(toast.info).not.toHaveBeenCalled()
+  await act(async () => score.updateInlineTimestamp('0.09', id))
+  expect(toast.info).toHaveBeenCalledExactlyOnceWith(correctionMessage)
+  await act(async () => score.updateInlineTimestamp('0.10', id))
+  await act(async () => score.updateInlineTimestamp('0.11', id))
+  expect(toast.info).toHaveBeenCalledTimes(1)
+  time.mockReturnValue(0.2)
+  await act(async () => score.addEmptyScoreEntry())
+  expect(toast.info).toHaveBeenCalledTimes(2)
+  await act(async () => score.addCentralPop())
+  expect(toast.info).toHaveBeenCalledTimes(2)
+  expect(toast.info).toHaveBeenLastCalledWith(correctionMessage)
+})
+
+it('notifies once per import/restore or bulk correction, even for multiple pages', async () => {
+  await act(async () => root.render(<Harness />))
+  await act(async () => score.setScoreEntries([0, 0.09, 0.1, 2].map((timestamp, index) => ({
+    id: String(index), timestamp, lyrics: ['', '', '', ''],
+  }))))
+  expect(toast.info).toHaveBeenCalledExactlyOnceWith(correctionMessage)
+  await act(async () => score.adjustTimings(0, 'pages'))
+  await act(async () => score.adjustTimings(-1, 'pops'))
+  expect(toast.info).toHaveBeenCalledTimes(1)
+  await act(async () => score.adjustTimings(-1, 'both'))
+  expect(toast.info).toHaveBeenCalledTimes(2)
+  expect(toast.info).toHaveBeenLastCalledWith(correctionMessage)
+  await act(async () => score.setScoreEntries([{ id: 'valid', timestamp: 0.1, lyrics: ['', '', '', ''] }]))
+  expect(toast.info).toHaveBeenCalledTimes(2)
 })
