@@ -1,5 +1,6 @@
 import { readFile, readdir, mkdir, rm, cp, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
+import { isScoreEntries } from '../lib/practiceChart.mjs'
 
 const output = resolve('public/charts')
 const source = process.argv[2]
@@ -28,7 +29,11 @@ if (!source) {
     for (const key of ['id', 'title', 'artist', 'youtubeUrl', 'level']) {
       if (song[key] !== chart[key]) throw new Error('Metadata mismatch: ' + song.id)
     }
-    if (typeof chart.txtContent !== 'string' || !chart.txtContent.trim()) throw new Error('Empty chart: ' + song.id)
+    const hasTxt = typeof chart.txtContent === 'string' && Boolean(chart.txtContent.trim())
+    const hasEntries = isScoreEntries(chart.scoreEntries)
+    if ((hasTxt && chart.scoreEntries !== undefined) || (hasEntries && chart.txtContent !== undefined) || (!hasTxt && !hasEntries)) {
+      throw new Error('Invalid chart: ' + song.id)
+    }
   }
   const files = await readdir(join(input, 'songs'))
   if (files.length !== ids.size || files.some(name => !/^\d+\.json$/.test(name) || !ids.has(Number(name.slice(0, -5))))) {

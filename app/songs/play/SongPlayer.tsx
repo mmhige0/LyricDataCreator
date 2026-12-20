@@ -15,7 +15,7 @@ interface SongPlayerProps {
     youtubeUrl: string
     level: string | null
     scoreEntries: ScoreEntry[]
-    duration: number
+    duration?: number
   }
 }
 

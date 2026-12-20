@@ -5,6 +5,7 @@ const CONFIG = {
   folderId: 'replace-with-folder-id',
   repository: 'mmhige0/songtypingtheater-charts',
   branch: 'main',
+  rankingSongsUrl: 'https://ranking.kayomodoki.com/api/v1/songs', // 空文字でシートの曲情報を使用
 }
 
 function githubRequest_(method, path, body) {

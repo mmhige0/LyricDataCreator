@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Avoid deploying before the initial migration and domain cutover are ready.
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout published charts

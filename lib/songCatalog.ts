@@ -1,5 +1,6 @@
 import { displayRangeToValueRange, parseLevelValue } from '@/lib/levels'
 import { parseScoreTxt } from '@/lib/scoreFormat'
+import { isScoreEntries } from '@/lib/practiceChart.mjs'
 import { SONGS_PAGE_SIZE, SONGS_PAGE_SIZE_MAX, type SongSummary, type SongSortKey, type SongSortDirection, type SongsResponse } from '@/types/songs'
 
 type Filters = { search: string; levelMin?: number | null; levelMax?: number | null }
@@ -70,9 +71,13 @@ export function loadSongs(): Promise<SongSummary[]> {
 
 export async function loadSong(id: number) {
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error('曲番号が不正です')
-  const chart = await readJson<SongSummary & { txtContent: string }>(`/charts/songs/${id}.json`)
-  if (chart.id !== id || typeof chart.txtContent !== 'string') throw new Error('譜面データが不正です')
-  const { scoreEntries, duration } = parseScoreTxt(chart.txtContent)
+  const chart = await readJson<SongSummary & { txtContent?: string; scoreEntries?: unknown }>(`/charts/songs/${id}.json`)
+  if (chart.id !== id) throw new Error('譜面データが不正です')
+  const { scoreEntries, duration } = isScoreEntries(chart.scoreEntries)
+    ? { scoreEntries: chart.scoreEntries, duration: undefined }
+    : typeof chart.txtContent === 'string' && chart.scoreEntries === undefined
+      ? parseScoreTxt(chart.txtContent)
+      : (() => { throw new Error('譜面データが不正です') })()
   if (!scoreEntries.length) throw new Error('譜面が空です')
   return { id, title: chart.title, artist: chart.artist, youtubeUrl: chart.youtubeUrl, level: chart.level, scoreEntries, duration }
 }
