@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { ScoreEntry, LyricsArray, YouTubePlayer, CentralPop, TimingTarget, TextAlign } from '@/lib/types'
 import { defaultDecorationAligns } from '@/lib/decorationFormat'
 import { normalizeDecoration } from '@/lib/decorationText'
@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import type { LyricsPosition } from '@/lib/lyricsNavigation'
 import { updateLyricsLine, finishLyricsLine } from '@/lib/inlineLyrics'
 
-import { captureTimestamp, DEFAULT_TIMESTAMP_OFFSET } from '@/lib/timestampCapture'
+import { captureTimestamp, clampPageTimestamp, DEFAULT_TIMESTAMP_OFFSET, MIN_PAGE_TIMESTAMP } from '@/lib/timestampCapture'
 
 const MAX_HISTORY = 15
 
@@ -24,6 +24,15 @@ interface UseScoreManagementProps {
 
 export const useScoreManagement = ({ currentTime, currentPlayer }: UseScoreManagementProps) => {
   const [scoreEntries, setScoreEntries] = useState<ScoreEntry[]>([])
+  // Normalize imported files and restored drafts without changing central pop timings.
+  const replaceScoreEntries = useCallback<Dispatch<SetStateAction<ScoreEntry[]>>>(value => {
+    setScoreEntries(prev => {
+      const entries = typeof value === 'function' ? value(prev) : value
+      return entries.map(entry => entry.timestamp < MIN_PAGE_TIMESTAMP
+        ? { ...entry, timestamp: MIN_PAGE_TIMESTAMP }
+        : entry)
+    })
+  }, [])
   const [centralPops, setCentralPops] = useState<CentralPop[]>([])
   const [timestampOffset, setTimestampOffsetState] = useState<number>(DEFAULT_TIMESTAMP_OFFSET)
   const [undoHistory, setUndoHistory] = useState<AppState[]>([])
@@ -179,18 +188,19 @@ export const useScoreManagement = ({ currentTime, currentPlayer }: UseScoreManag
   const adjustTimings = (offset: number, target: TimingTarget) => {
     if (!Number.isFinite(offset)) return
     saveCurrentState()
-    if (target !== 'pops') setScoreEntries(prev => prev.map(entry => ({ ...entry, timestamp: Math.max(0, entry.timestamp + offset) })))
+    if (target !== 'pops') setScoreEntries(prev => prev.map(entry => ({ ...entry, timestamp: clampPageTimestamp(entry.timestamp + offset) })))
     if (target !== 'pages') setCentralPops(prev => prev.map(pop => ({ ...pop, timestamp: Math.max(0, pop.timestamp + offset) })))
   }
 
   const updateInlineTimestamp = (value: string, selectedId?: string) => {
     const id = selectedId ?? inlineEditing?.id
     if (!id || !scoreEntries.some(entry => entry.id === id)) return
-    const time = Number(value)
-    if (!value.trim() || !Number.isFinite(time) || time < 0) {
+    const parsed = Number(value)
+    if (!value.trim() || !Number.isFinite(parsed) || parsed < 0) {
       toast.error('タイムスタンプは0以上の数値で入力してください。')
       return false
     }
+    const time = clampPageTimestamp(parsed)
     if (scoreEntries.find(entry => entry.id === id)?.timestamp === time) return true
     if (inlineEditing?.id === id) checkpointInlineEdit()
     else saveCurrentState()
@@ -306,7 +316,7 @@ export const useScoreManagement = ({ currentTime, currentPlayer }: UseScoreManag
     const index = targetId && position === 'before' ? targetIndex - 1 : targetIndex
     const newEntry: ScoreEntry = {
       id: `entry_${crypto.randomUUID()}`,
-      timestamp: currentPlayer ? captureTimestamp(currentPlayer.getCurrentTime(), timestampOffset, currentPlayer.getDuration()) : 0,
+      timestamp: clampPageTimestamp(currentPlayer ? captureTimestamp(currentPlayer.getCurrentTime(), timestampOffset, currentPlayer.getDuration()) : 0),
       lyrics: ['', '', '', ''],
     }
     saveCurrentState()
@@ -367,7 +377,7 @@ export const useScoreManagement = ({ currentTime, currentPlayer }: UseScoreManag
     replacePageLyrics,
     // State
     scoreEntries,
-    setScoreEntries,
+    setScoreEntries: replaceScoreEntries,
     timestampOffset,
     setTimestampOffset,
 

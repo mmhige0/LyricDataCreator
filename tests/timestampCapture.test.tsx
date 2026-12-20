@@ -136,6 +136,43 @@ it('inserts plus-button pages by captured timestamp, including ties and earlier 
   expect(score.scoreEntries[0].id).toBe('a')
   time.mockReturnValue(0)
   await act(async () => score.addEmptyScoreEntry())
-  expect(score.scoreEntries[0].timestamp).toBe(0)
+  expect(score.scoreEntries[0].timestamp).toBe(0.1)
   expect(score.scoreEntries[3].id).toBe(middle)
+})
+
+it('clamps new and captured page timestamps to 0.10 seconds without clamping central pops', async () => {
+  await act(async () => root.render(<Harness />))
+  time.mockReturnValue(0.2)
+  await act(async () => score.addEmptyScoreEntry())
+  expect(score.scoreEntries[0].timestamp).toBe(0.1)
+  time.mockReturnValue(0)
+  await act(async () => score.appendPageFromNavigation(score.scoreEntries[0].id, 0, true))
+  expect(score.scoreEntries[1].timestamp).toBe(0.1)
+  await act(async () => score.addCentralPop())
+  expect(score.centralPops[0].timestamp).toBe(0)
+  const id = score.scoreEntries[0].id
+  await act(async () => score.updateInlineTimestamp('0.11', id))
+  expect(score.scoreEntries.find(entry => entry.id === id)?.timestamp).toBe(0.11)
+  await act(async () => score.updateInlineTimestamp('0.09', id))
+  expect(score.scoreEntries.find(entry => entry.id === id)?.timestamp).toBe(0.1)
+  await act(async () => score.undoLastOperation())
+  expect(score.scoreEntries.find(entry => entry.id === id)?.timestamp).toBe(0.11)
+})
+
+it('clamps restored page timestamps and bulk shifts while leaving pop timings unchanged', async () => {
+  await act(async () => root.render(<Harness />))
+  await act(async () => {
+    score.setScoreEntries([0, 0.09, 0.1, 0.5].map((timestamp, index) => ({
+      id: String(index), timestamp, lyrics: ['', '', '', ''],
+    })))
+    score.setCentralPops([{ id: 'pop', text: '', timestamp: 0.09, ...POP_DEFAULTS }])
+  })
+  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0.1, 0.1, 0.1, 0.5])
+  expect(score.centralPops[0].timestamp).toBe(0.09)
+  await act(async () => score.adjustTimings(-0.2, 'both'))
+  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0.1, 0.1, 0.1, 0.3])
+  expect(score.centralPops[0].timestamp).toBe(0)
+  await act(async () => score.undoLastOperation())
+  expect(score.scoreEntries.map(entry => entry.timestamp)).toEqual([0.1, 0.1, 0.1, 0.5])
+  expect(score.centralPops[0].timestamp).toBe(0.09)
 })

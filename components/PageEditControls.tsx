@@ -4,6 +4,7 @@ import { Languages } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { convertLyricsArrayToHiragana } from '@/lib/hiraganaUtils'
+import { MIN_PAGE_TIMESTAMP } from '@/lib/timestampCapture'
 import type { LyricsArray, ScoreEntry } from '@/lib/types'
 
 export function PageTimestampInput({ timestamp, pageNumber, onCommit, ariaLabel }: {
@@ -24,7 +25,7 @@ export function PageTimestampInput({ timestamp, pageNumber, onCommit, ariaLabel 
   return (
     <Input
       type="number"
-      min="0"
+      min={MIN_PAGE_TIMESTAMP}
       step="0.01"
       aria-label={ariaLabel ?? `ページ${pageNumber}の時刻（秒）`}
       aria-invalid={invalid}

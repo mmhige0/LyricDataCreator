@@ -1,4 +1,7 @@
 export const DEFAULT_TIMESTAMP_OFFSET = -0.15
+export const MIN_PAGE_TIMESTAMP = 0.1
+
+export const clampPageTimestamp = (timestamp: number) => Math.max(MIN_PAGE_TIMESTAMP, timestamp)
 
 export function captureTimestamp(time: number, offset: number, duration: number) {
   if (!Number.isFinite(time)) return 0
