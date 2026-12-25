@@ -58,7 +58,7 @@ export function convertSupabaseCsv(csv, protectedIds) {
     if (row.length !== headers.length) throw new Error('Invalid CSV row: ' + (index + 2))
     const [rawId, title, artist, youtubeUrl, level, rawEntries] = cols.map(col => row[col])
     const id = Number(rawId)
-    if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(id) || id <= 0 || ids.has(id) || !title.trim() || !youtubeUrl.trim()) {
+    if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(id) || id <= 0 || ids.has(id) || !youtubeUrl.trim()) {
       throw new Error('Invalid CSV metadata: row ' + (index + 2))
     }
     let scoreEntries

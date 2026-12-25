@@ -46,7 +46,7 @@ function readRankingMetadata_() {
     if (body.songs.length !== Math.min(limit, Math.max(0, total - (page - 1) * limit))) throw new Error('Incomplete ranking catalog')
     body.songs.forEach(song => {
       const id = normalizeId_(song.gameSongId)
-      if (result.has(id) || typeof song.title !== 'string' || !song.title.trim()
+      if (result.has(id) || typeof song.title !== 'string'
         || (song.artist !== null && typeof song.artist !== 'string')
         || (song.level !== null && typeof song.level !== 'string')) throw new Error('Invalid ranking song: ' + id)
       result.set(id, { title: song.title, artist: song.artist, level: song.level })
@@ -123,7 +123,7 @@ function publishCharts_() {
     const id = normalizeId_(rawId)
     const ranked = ranking.get(id)
     const meta = ranked || { title, artist: artist || null, level: level || null }
-    if (ids.has(id) || !meta.title || !youtubeUrl) throw new Error('曲情報が不正です: ' + (index + 2) + '行目')
+    if (ids.has(id) || !youtubeUrl) throw new Error('曲情報が不正です: ' + (index + 2) + '行目')
     ids.add(id)
     const path = 'songs/' + id + '.json'
     const song = { id, title: meta.title, artist: meta.artist, youtubeUrl, level: meta.level }

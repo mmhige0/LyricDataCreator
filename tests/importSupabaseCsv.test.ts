@@ -13,6 +13,10 @@ describe('Supabase export', () => {
       id: 1, title: '曲,名', artist: null, youtubeUrl: 'https://youtu.be/abcdefghijk', level: '2+', scoreEntries,
     }])
   })
+  it('accepts a blank song title', () => {
+    const blank = ['001', '', '', 'https://youtu.be/abcdefghijk', '2+', JSON.stringify(scoreEntries)].map(csvCell).join(',')
+    expect(convertSupabaseCsv(headers + '\n' + blank, [1])[0].title).toBe('')
+  })
   it('handles quoted multiline cells', () => {
     expect(parseCsv('a,b\r\n"x\r\ny","z""z"\r\n')).toEqual([['a','b'], ['x\r\ny','z"z']])
   })

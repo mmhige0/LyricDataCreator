@@ -9,11 +9,11 @@ const oldSong = { id: 1, title: 'old', artist: null, youtubeUrl: video, level: '
 const oldChart = { ...oldSong, scoreEntries }
 const normal = { id: 2, title: 'normal', artist: null, youtubeUrl: video, level: '2' }
 
-function runSync({ protect = [1], level = '1', missingProtected = false, missingProtection = false, ranking = false, changedVideo = false, unchanged = false }: { protect?: number[]; level?: string; missingProtected?: boolean; missingProtection?: boolean; ranking?: boolean; changedVideo?: boolean; unchanged?: boolean } = {}) {
+function runSync({ protect = [1], level = '1', missingProtected = false, missingProtection = false, ranking = false, rankingTitle = 'ranked', sheetTitle = 'normal', changedVideo = false, unchanged = false }: { protect?: number[]; level?: string; missingProtected?: boolean; missingProtection?: boolean; ranking?: boolean; rankingTitle?: string; sheetTitle?: string; changedVideo?: boolean; unchanged?: boolean } = {}) {
   const rows = [
     ['曲番','曲名','アーティスト名','曲URL','難易度'],
     ...(missingProtected ? [] : [['001','old','',changedVideo ? 'https://youtu.be/xxxxxxxxxxx' : video,level]]),
-    ['002','normal','',video,'2'],
+    ['002',sheetTitle,'',video,'2'],
   ]
   const driveRead = vi.fn(() => ({ getDataAsString: () => '10.0\nあ/い/!/!/0.10\n' }))
   let fileIndex = 0
@@ -45,7 +45,7 @@ function runSync({ protect = [1], level = '1', missingProtected = false, missing
     Utilities: { base64Decode: (s: string) => Buffer.from(s, 'base64'), newBlob: (b: Buffer) => ({ getDataAsString: () => b.toString('utf8') }) },
     SpreadsheetApp: { openById: () => ({ getSheets: () => [{ getDataRange: () => ({ getDisplayValues: () => rows }) }] }) },
     DriveApp: { getFolderById: () => ({ getFiles: () => ({ hasNext: () => fileIndex < 1, next: () => { fileIndex++; return file } }) }) },
-    UrlFetchApp: { fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ songs: [{ gameSongId: '001', title: 'ranked', artist: 'new', level: '3' }], total: 1 }) }) },
+    UrlFetchApp: { fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ songs: [{ gameSongId: '001', title: rankingTitle, artist: 'new', level: '3' }], total: 1 }) }) },
     Logger: { log: vi.fn() },
   })
   const run = () => vm.runInContext(source + '\npublishCharts_()', context)
@@ -64,6 +64,15 @@ describe('daily chart sync', () => {
     sync.run()
     const chart = JSON.parse(sync.tree().find(entry => entry.path === 'songs/1.json')!.content!)
     expect(chart).toMatchObject({ title: 'ranked', artist: 'new', level: '3', scoreEntries })
+  })
+  it('accepts blank titles from ranking and spreadsheet', () => {
+    const sync = runSync({ ranking: true, rankingTitle: '', sheetTitle: '' })
+    sync.run()
+    const protectedChart = JSON.parse(sync.tree().find(entry => entry.path === 'songs/1.json')!.content!)
+    const normalChart = JSON.parse(sync.tree().find(entry => entry.path === 'songs/2.json')!.content!)
+    expect(protectedChart).toMatchObject({ title: '', scoreEntries })
+    expect(normalChart).toMatchObject({ title: '' })
+    expect(sync.calls.some(call => call.path === '/git/commits')).toBe(true)
   })
   it('fails closed for missing protection config, missing protected song, or changed video', () => {
     for (const options of [{ missingProtection: true }, { missingProtected: true }, { changedVideo: true }]) {

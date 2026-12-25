@@ -20,7 +20,7 @@ if (!source) {
   const ids = new Set()
   for (const song of songs) {
     if (!Number.isSafeInteger(song.id) || song.id <= 0 || ids.has(song.id)
-      || typeof song.title !== 'string' || !song.title.trim()
+      || typeof song.title !== 'string'
       || typeof song.youtubeUrl !== 'string' || !song.youtubeUrl.trim()
       || (song.artist !== null && typeof song.artist !== 'string')
       || (song.level !== null && typeof song.level !== 'string')) throw new Error('Invalid song metadata or duplicate ID')
