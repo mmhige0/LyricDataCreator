@@ -33,13 +33,13 @@ node scripts/import-supabase-csv.mjs C:/work/song.csv C:/work/protected-song-ids
 
 ## 日次同期（GAS）
 
-1. Google Apps Script に `scripts/gas/common.gs` と `scripts/gas/importSongs.gs` を登録し、CONFIG のスプレッドシート、Drive フォルダ、リポジトリ名を設定する。GAS のスクリプトプロパティに Private リポジトリのみを対象とした Contents: Read and write の fine-grained PAT を `GITHUB_CHARTS_TOKEN` として保存する。
-2. 初回CSV取り込みと保護リストの確認後、GAS の `main` を手動実行して同期結果を確認する。最初の同期では非保護曲のDrive譜面を確認して公開データに反映する。以降はDriveファイルのID・更新日時が変わった曲のみTXTを読み直す。
+1. Google Apps Script に `scripts/gas/common.gs` と `scripts/gas/importSongs.gs` を登録し、CONFIG のスプレッドシート、Drive フォルダ、リポジトリ名を設定する。GAS の「サービス」から Drive API（v3、識別子 `Drive`）を追加し、`scripts/gas/appsscript.json` の OAuth スコープをマニフェストに反映する（他の用途と共用しているプロジェクトでは既存設定・スコープと統合）。デフォルト以外の Google Cloud プロジェクトを使用する場合は Drive API を有効化する。GAS のスクリプトプロパティに Private リポジトリのみを対象とした Contents: Read and write の fine-grained PAT を `GITHUB_CHARTS_TOKEN` として保存する。
+2. 初回CSV取り込みと保護リストの確認後、GAS の `main` を手動実行して同期結果を確認する。最初の同期では非保護曲のDrive譜面を確認して公開データに反映する。以降はDrive APIでファイルID・更新日時を一括取得（最大1,000件/ページ）し、変更曲のみ25件ずつ並行ダウンロードする。
 3. `installDailyTrigger` を一度実行すると、毎日日本時間3時台に `main` が実行される（既存の同名トリガーを置換）。従来のインポート・難易度更新用トリガーは削除する。
 
 - 曲番とYouTube URLはシート、譜面はDriveから取得する。曲名・アーティスト・難易度はランキングAPI `GET /api/v1/songs` を日次でページング取得し、曲番で照合する。未登録曲はシートの曲情報を使用する。曲名は空欄でも許容する。API取得が失敗・不完全な場合は同期全体を中止する。CONFIG の `rankingSongsUrl` を空文字にすればシートのみを使用する。
 - 保護リストの曲についてはDriveのTXTを読み込まない。初回CSV由来の `scoreEntries` を保持し、曲名・アーティスト・難易度のみ更新する。動画IDが変わった場合、保護曲がシートや既存データから消えた場合、保護リストが欠損した場合は同期を中止する。
-- 非保護曲はシートに掲載されているものを公開し、削除された行は次回公開から除外される。欠損ファイルなどのエラー時は既存データを更新しない。
+- 非保護曲はシートに掲載されているものを公開し、削除された行は次回公開から除外される。TXTがない新規曲はスキップし、登録済み曲は譜面・動画URLを維持する（曲名等は更新可）。該当曲番号をログに出す。再出現したファイルは読み直す。空ファイル・権限エラー・一時的な通信失敗などの場合は同期を中止する。
 - `drive-sync-state.json` はGASがPrivateリポジトリに記録する管理情報であり、公開しない。譜面・曲情報に変更がなければデプロイしない。
 
 ## データ構成
