@@ -52,7 +52,7 @@
       "glob": "^14.0.9"
     },
     "@prisma/config": {
-      "effect": "~3.22.1"
+      "effect": "~3.22.6"
     },
     "prisma": {
       "mysql2": "^3.24.7"
