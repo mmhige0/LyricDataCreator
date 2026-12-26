@@ -50,6 +50,15 @@
   "overrides": {
     "@next/eslint-plugin-next": {
       "glob": "^14.0.9"
+    },
+    "@prisma/config": {
+      "effect": "~3.22.1"
+    },
+    "prisma": {
+      "mysql2": "^3.24.7"
+    },
+    "minimatch@3": {
+      "brace-expansion": "^1.1.21"
     }
   }
 }
