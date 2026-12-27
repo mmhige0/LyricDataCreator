@@ -30,26 +30,17 @@ jobs:
 
       - name: TypeScript type check
         run: npm run type-check
-        env:
-          DATABASE_URL: "postgresql://user:pass@localhost:5432/db?schema=public"
 
       - name: Run unit tests
         run: npm run unit
 
       - name: Build test
         run: npm run build
-        env:
-          DATABASE_URL: "postgresql://user:pass@localhost:5432/db?schema=public"
 
       - name: Check build output
         run: |
-          if [ ! -d ".next" ]; then
-            echo "❌ .next build directory not found"
-            exit 1
-          fi
-          if [ ! -f ".next/BUILD_ID" ]; then
-            echo "❌ BUILD_ID not generated"
-            exit 1
-          fi
-          echo "✅ Next.js build artifacts verified"
-
+          test -f out/editor/index.html
+          test -f out/songs/index.html
+          test -f out/songs/play/index.html
+          test -f out/charts/songs.json
+          npx --no-install wrangler deploy --dry-run

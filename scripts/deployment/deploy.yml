@@ -1,0 +1,56 @@
+# Copy to .github/workflows/deploy.yml in the PRIVATE chart repository.
+name: Deploy Lyric Data Creator
+on:
+  push:
+    branches: [main]
+    paths: ["charts/**"]
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Application branch or commit to deploy (trusted source only)
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ldc-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Avoid deploying before the initial migration and domain cutover are ready.
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout published charts
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: data
+          persist-credentials: false
+      - name: Checkout application source
+        uses: actions/checkout@v7
+        with:
+          repository: mmhige0/LyricDataCreator
+          ref: ${{ inputs.source_ref || 'main' }}
+          path: ldc
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.15.1'
+          cache: npm
+          cache-dependency-path: ldc/package-lock.json
+      - run: npm ci
+        working-directory: ldc
+      - run: node scripts/stage-charts.mjs ../data/charts
+        working-directory: ldc
+      - run: npm run test
+        working-directory: ldc
+      - name: Deploy to Cloudflare
+        run: npx --no-install wrangler deploy
+        working-directory: ldc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

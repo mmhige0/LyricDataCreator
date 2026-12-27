@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { POST } from '../app/api/hiragana/route'
+import { convertHiragana } from '../worker/hiragana'
 import { convertLyricsArrayToHiragana } from '../lib/hiraganaUtils'
+
+const POST = (request: Request) => convertHiragana(request, { YAHOO_APP_ID: process.env.YAHOO_APP_ID })
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 it('keeps katakana out of the reading API even inside mixed-script words', async () => {

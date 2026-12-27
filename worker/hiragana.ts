@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server'
 
 const YAHOO_FURIGANA_ENDPOINT = 'https://jlp.yahooapis.jp/FuriganaService/V2/furigana'
 
@@ -59,23 +58,23 @@ const fetchHiragana = async (text: string, appId: string): Promise<string> => {
   return buildHiraganaFromWords(words)
 }
 
-export async function POST(request: Request) {
+export async function convertHiragana(request: Request, env: { YAHOO_APP_ID?: string; GEMINI_MODEL?: string }) {
   try {
     const body = await request.json()
     const rawLines = Array.isArray(body?.lines) ? (body.lines as unknown[]) : null
     if (!rawLines) {
-      return NextResponse.json({ error: 'lines must be an array' }, { status: 400 })
+      return Response.json({ error: 'lines must be an array' }, { status: 400 })
     }
 
     const lines: string[] = rawLines.map((line) => typeof line === 'string' ? line : '')
     const shouldConvert = lines.some((line) => line.trim() !== '' && containsKanji(line))
     if (!shouldConvert) {
-      return NextResponse.json({ lines })
+      return Response.json({ lines })
     }
 
-    const appId = process.env.YAHOO_APP_ID
+    const appId = env.YAHOO_APP_ID
     if (!appId) {
-      return NextResponse.json({ error: 'YAHOO_APP_ID is not configured' }, { status: 500 })
+      return Response.json({ error: 'YAHOO_APP_ID is not configured' }, { status: 500 })
     }
 
     const converted = await Promise.all(
@@ -88,9 +87,9 @@ export async function POST(request: Request) {
       })
     )
 
-    return NextResponse.json({ lines: converted })
+    return Response.json({ lines: converted })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'かな変換中にエラーが発生しました'
-    return NextResponse.json({ error: message }, { status: 500 })
+    return Response.json({ error: message }, { status: 500 })
   }
 }

@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server'
 import { extractVideoId } from '@/lib/youtubeUtils'
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
@@ -63,7 +62,7 @@ const parseGeminiJson = (raw: string): { title?: string } | null => {
   }
 }
 
-export async function POST(request: Request) {
+export async function extractSongMeta(request: Request, env: { GEMINI_API_KEY?: string; GEMINI_MODEL?: string }) {
   try {
     const body = await request.json()
     const rawYoutubeUrl = typeof body?.youtubeUrl === 'string' ? body.youtubeUrl : ''
@@ -73,15 +72,15 @@ export async function POST(request: Request) {
     const titleSource = fetchedTitle || rawTitle
     const title = titleSource ? sanitizeTitle(titleSource) : ''
     if (!title) {
-      return NextResponse.json({ error: 'title or youtubeUrl is required' }, { status: 400 })
+      return Response.json({ error: 'title or youtubeUrl is required' }, { status: 400 })
     }
 
-    const apiKey = process.env.GEMINI_API_KEY
+    const apiKey = env.GEMINI_API_KEY
     if (!apiKey) {
-      return NextResponse.json({ error: 'GEMINI_API_KEY is not configured' }, { status: 500 })
+      return Response.json({ error: 'GEMINI_API_KEY is not configured' }, { status: 500 })
     }
 
-    const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
+    const model = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
     const response = await fetch(`${getGeminiEndpoint(model)}?key=${apiKey}`, {
       method: 'POST',
       headers: {
@@ -103,7 +102,7 @@ export async function POST(request: Request) {
     if (!response.ok) {
       const errorText = await response.text()
       const message = `Gemini API request failed: ${response.status}`
-      return NextResponse.json(
+      return Response.json(
         {
           error: message,
           errorDetails: errorText.slice(0, 2000),
@@ -118,7 +117,7 @@ export async function POST(request: Request) {
     const parsed = parseGeminiJson(rawText)
 
     if (!parsed) {
-      return NextResponse.json(
+      return Response.json(
         {
           error: 'Failed to parse Gemini response',
           errorDetails: rawText.slice(0, 2000),
@@ -131,9 +130,9 @@ export async function POST(request: Request) {
       title: typeof parsed.title === 'string' ? parsed.title.trim() : '',
     }
 
-    return NextResponse.json(result)
+    return Response.json(result)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'メタデータ抽出でエラーが発生しました'
-    return NextResponse.json({ error: message }, { status: 500 })
+    return Response.json({ error: message }, { status: 500 })
   }
 }

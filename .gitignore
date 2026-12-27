@@ -38,3 +38,9 @@ lyric-data/*
 next-env.d.ts
 
 .codex
+
+# Private chart data staged only for build
+/public/charts/
+.dev.vars
+.dev.vars.*
+.wrangler/

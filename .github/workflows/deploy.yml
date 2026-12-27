@@ -1,0 +1,22 @@
+name: Request production deployment
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  request:
+    if: vars.CHARTS_REPOSITORY != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger private deployment workflow
+        env:
+          CHARTS_REPOSITORY: ${{ vars.CHARTS_REPOSITORY }}
+          CHARTS_DEPLOY_TOKEN: ${{ secrets.CHARTS_DEPLOY_TOKEN }}
+        run: |
+          curl --fail-with-body --silent --show-error -X POST \
+            -H "Authorization: Bearer ${CHARTS_DEPLOY_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${CHARTS_REPOSITORY}/actions/workflows/deploy.yml/dispatches" \
+            -d '{"ref":"main"}'
