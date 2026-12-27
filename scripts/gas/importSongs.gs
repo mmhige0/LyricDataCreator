@@ -172,6 +172,8 @@ function publishCharts_() {
   const downloads = []
   const missingNew = []
   const missingExisting = []
+  const missingUrlNew = []
+  const missingUrlExisting = []
   let reused = 0
 
   function reuseChart_(job) {
@@ -189,17 +191,17 @@ function publishCharts_() {
     reused++
   }
 
-  function handleMissing_(job) {
+  function handleMissing_(job, skipped = missingNew, retained = missingExisting) {
     const { id, old, sha, song, number } = job
     // Do not retain its sync state: even an unchanged file must be read when it reappears.
     delete state[id]
     if (!old && !sha) {
-      missingNew.push(number)
+      skipped.push(number)
       return
     }
     if (!old || !sha) throw new Error('既存譜面データが不完全です: ' + number)
-    missingExisting.push(number)
-    // The old timing belongs to the old video. Do not apply a different URL without a chart.
+    retained.push(number)
+    // The old timing belongs to the old video. Keep both when either input is missing.
     song.youtubeUrl = old.youtubeUrl
     reuseChart_(job)
   }
@@ -219,6 +221,13 @@ function publishCharts_() {
     const sha = oldFiles.get(path)
     const job = { id, path, song, old, sha, number, file: null }
 
+    // Without a video URL the new timing cannot be used safely. Keep existing charts
+    // (including protected charts) and retry the Drive file when the URL returns.
+    if (!youtubeUrl) {
+      handleMissing_(job, missingUrlNew, missingUrlExisting)
+      return
+    }
+
     if (protectedIds.has(id)) {
       if (getVideoId_(old.youtubeUrl) !== getVideoId_(youtubeUrl)) throw new Error('Protected chart video changed: ' + id)
       song.youtubeUrl = old.youtubeUrl
@@ -231,7 +240,6 @@ function publishCharts_() {
       handleMissing_(job)
       return
     }
-    if (!youtubeUrl) throw new Error('曲URLがありません: ' + (index + 2) + '行目')
     job.file = file
     state[id] = file
     const last = oldState[id]
@@ -249,6 +257,8 @@ function publishCharts_() {
   })
   if (missingNew.length) Logger.log('譜面なし（新規スキップ）: ' + missingNew.join(', '))
   if (missingExisting.length) Logger.log('譜面なし（既存維持）: ' + missingExisting.join(', '))
+  if (missingUrlNew.length) Logger.log('曲URLなし（新規スキップ）: ' + missingUrlNew.join(', '))
+  if (missingUrlExisting.length) Logger.log('曲URLなし（既存維持）: ' + missingUrlExisting.join(', '))
   Logger.log('既存譜面の再利用: ' + reused + '曲')
   if (!songs.length) throw new Error('空の曲一覧は公開しません')
   for (const id of protectedIds) {
